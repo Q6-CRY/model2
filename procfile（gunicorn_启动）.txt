@@ -1,0 +1,3 @@
+web: gunicorn app_v3:app --preload --workers=2 --threads=4 --timeout=120
+worker: celery -A app_celery.celery_app worker --loglevel=info --concurrency=1
+beat: celery -A app_celery.celery_app beat --loglevel=info

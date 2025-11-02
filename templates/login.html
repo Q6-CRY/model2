@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}登录 · 药品服用提醒{% endblock %}
+{% block content %}
+  <section class="card" style="max-width:520px;margin:40px auto 0 auto"><div class="card-body">
+    <h2 style="margin:0 0 10px 0">登录</h2>
+    <p class="sub">默认开发账户：admin / admin123（首次启动已自动创建，请尽快修改密码）</p>
+    {% if error %}<div style="color:#b91c1c;margin:8px 0">{{ error }}</div>{% endif %}
+    <form method="post" action="{{ url_for('login') }}" style="display:grid;gap:12px">
+      <label>用户名<input class="input" name="username" required></label>
+      <label>密码<input class="input" name="password" type="password" required></label>
+      <button class="btn btn-primary" type="submit">登录</button>
+    </form>
+  </div></section>
+{% endblock %}

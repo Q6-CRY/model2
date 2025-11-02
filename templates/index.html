@@ -1,0 +1,280 @@
+﻿{% extends "base.html" %}
+{% block title %}首页 · 药品服用提醒{% endblock %}
+
+{% block toolbar %}
+  <div class="search" role="search">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <input id="q" name="q" placeholder="搜索 用户/药品/备注…" aria-label="搜索" />
+  </div>
+  <button class="btn" id="btn-export" aria-label="导出CSV">导出CSV</button>
+  <a class="btn btn-primary" href="#" id="btn-new" aria-haspopup="dialog">新增药品</a>
+{% endblock %}
+
+{% block head_extra %}
+  <style>
+    .kpi{grid-column:span 4}
+    .kpi .label{color:var(--muted);font-size:13px}
+    .kpi .value{font-size:28px;font-weight:800;margin-top:8px}
+    .kpi .trend{margin-top:6px;font-size:12px;color:var(--green)}
+
+    .filters{grid-column:span 12}
+    .filters form{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+    .field{display:flex;align-items:center;gap:8px}
+    .input, select{border:1px solid var(--border);background:#fff;border-radius:12px;padding:9px 12px;outline:none}
+
+    .table-wrap{grid-column:span 12;overflow:auto}
+    table{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+    thead th{position:sticky;top:0;background:#fff;padding:12px 14px;text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid var(--border);cursor:pointer}
+    tbody td{padding:12px 14px;border-top:1px solid var(--border)}
+    tbody tr:hover{background:var(--primary-weak)}
+
+    .pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:#f1f5f9;border:1px solid var(--border);font-size:12px}
+    .badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:12px;border:1px solid var(--border)}
+    .badge.success{background:#ecfdf5;color:#065f46;border-color:#bbf7d0}
+    .badge.warn{background:#fffbeb;color:#92400e;border-color:#fde68a}
+
+    .ops{display:flex;gap:8px}
+
+    .bulkbar{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px}
+    .bulkbar .left{display:flex;gap:8px;align-items:center}
+  </style>
+{% endblock %}
+
+{% block content %}
+  <!-- KPI 卡片 -->
+  <section class="grid" aria-label="关键指标">
+    <div class="card kpi"><div class="card-body">
+      <div class="label">用户数量</div>
+      <div class="value">{{ users_count or 0 }}</div>
+      <div class="trend">今日新增 {{ new_users_today or 0 }}</div>
+    </div></div>
+    <div class="card kpi"><div class="card-body">
+      <div class="label">今日应提醒</div>
+      <div class="value">{{ reminders_today or 0 }}</div>
+      <div class="sub">已发送 {{ sent_today or 0 }} · 待发送 {{ pending_today or 0 }}</div>
+    </div></div>
+    <div class="card kpi"><div class="card-body">
+      <div class="label">活跃药品数</div>
+      <div class="value">{{ active_drugs or 0 }}</div>
+      <div class="sub">近7天新增 {{ new_drugs_week or 0 }}</div>
+    </div></div>
+  </section>
+
+  <!-- 过滤区 -->
+  <section class="grid filters" aria-label="筛选器">
+    <div class="card"><div class="card-body">
+      <form id="filterForm" method="get" action="/" aria-describedby="helper">
+        <div class="field"><span class="sub">时间</span>
+          <input class="input" type="date" name="from" value="{{ request.args.get('from','') }}" aria-label="开始日期">
+          <span>—</span>
+          <input class="input" type="date" name="to" value="{{ request.args.get('to','') }}" aria-label="结束日期">
+        </div>
+        <div class="field">
+          <span class="sub">用户</span>
+          <input class="input" name="user" placeholder="如：张三" value="{{ request.args.get('user','') }}">
+        </div>
+        <div class="field">
+          <span class="sub">状态</span>
+          <select name="status" aria-label="状态">
+            <option value="">全部</option>
+            <option value="pending" {% if request.args.get('status')=='pending' %}selected{% endif %}>待发送</option>
+            <option value="sent" {% if request.args.get('status')=='sent' %}selected{% endif %}>已发送</option>
+            <option value="overdue" {% if request.args.get('status')=='overdue' %}selected{% endif %}>已逾期</option>
+          </select>
+        </div>
+        <button class="btn" type="submit">应用筛选</button>
+        <a class="btn" href="{{ url_for('import_csv') }}">导入CSV</a>
+        <div id="helper" class="sub" style="margin-left:8px">支持组合筛选：时间范围 / 用户 / 状态；顶部搜索框支持关键字过滤。</div>
+      </form>
+    </div></div>
+  </section>
+
+  {% if reminders and reminders|length > 0 %}
+  <section class="grid" aria-label="提醒列表">
+    <div class="table-wrap card">
+      <div class="bulkbar">
+        <div class="left">
+          <label class="sub">批量操作：</label>
+          <select id="bulkAction" class="input">
+            <option value="">选择操作</option>
+            <option value="mark_sent">标记为已发送</option>
+            <option value="mark_pending">标记为待发送</option>
+            <option value="delete">删除</option>
+          </select>
+          <button class="btn" id="btn-apply">应用到选中</button>
+        </div>
+        <div class="sub">共 {{ total or reminders|length }} 条</div>
+      </div>
+      <table id="tbl" role="table" aria-label="即将到来的提醒">
+        <thead>
+          <tr>
+            <th style="width:36px"><input type="checkbox" id="chk-all" aria-label="全选"></th>
+            <th data-sort="time">时间</th>
+            <th data-sort="user">用户</th>
+            <th>药品与剂量</th>
+            <th data-sort="freq">频次</th>
+            <th data-sort="channel">渠道</th>
+            <th>备注</th>
+            <th style="width:120px">操作</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          {% for r in reminders %}
+          <tr data-id="{{ r.id }}" data-q="{{ r.user_name }} {{ r.drug_name }} {{ r.note }}">
+            <td><input type="checkbox" class="chk" aria-label="选择"></td>
+            <td data-key="time">{{ r.time | datetimeformat('%Y-%m-%d %H:%M') }}</td>
+            <td data-key="user">{{ r.user_name }}</td>
+            <td>
+              <span class="pill">{{ r.drug_name }}</span>
+              <div class="sub">{{ r.dose }} {{ r.unit }}</div>
+            </td>
+            <td data-key="freq">{{ r.frequency }}</td>
+            <td data-key="channel">
+              {% if r.channel == 'app' %}<span class="badge success" data-raw="app">站内</span>{% endif %}
+              {% if r.channel == 'sms' %}<span class="badge warn" data-raw="sms">短信</span>{% endif %}
+            </td>
+            <td class="sub">{{ r.note or '-' }}</td>
+            <td>
+              <div class="ops">
+                <form method="post" action="/reminders/bulk" onsubmit="return confirm('删除这条提醒？')">
+                  <input type="hidden" name="action" value="delete">
+                  <input type="hidden" name="ids" value="{{ r.id }}">
+                  <button class="btn" type="submit">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="pagination">
+        {% if page>1 %}<a class="btn" href="?page={{ page-1 }}">上一页</a>{% endif %}
+        <span class="sub" style="padding:10px 8px">第 {{ page }} / {{ pages }} 页</span>
+        {% if page < pages %}<a class="btn" href="?page={{ page+1 }}">下一页</a>{% endif %}
+      </div>
+    </div>
+  </section>
+  {% else %}
+  <div class="card"><div class="card-body"><div class="sub">暂无数据，点击右上角「新增药品」或前往「导入CSV」。</div></div></div>
+  {% endif %}
+
+  <!-- 新增药品弹窗 -->
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <div class="dialog" role="document">
+      <div class="hd">
+        <div id="dlgTitle">新增药品</div>
+        <button class="btn" id="close">关闭</button>
+      </div>
+      <form method="post" action="/drugs/new">
+        <div class="bd">
+          <div class="form-item"><label>用户名称</label><input class="input" name="user_name" required></div>
+          <div class="form-item"><label>药品名称</label><input class="input" name="drug_name" required></div>
+          <div class="form-item"><label>剂量</label><input class="input" name="dose" placeholder="如 200"></div>
+          <div class="form-item"><label>单位</label><input class="input" name="unit" placeholder="mg / 片"></div>
+          <div class="form-item"><label>频次</label><input class="input" name="frequency" placeholder="如：每天2次"></div>
+          <div class="form-item"><label>提醒时间（24h）</label><input class="input" name="times" placeholder="08:00, 20:00"></div>
+          <div class="form-item"><label>开始日期</label><input class="input" type="date" name="start_date"></div>
+          <div class="form-item"><label>结束日期</label><input class="input" type="date" name="end_date"></div>
+          <div class="form-item"><label>渠道</label>
+            <select name="channel"><option value="app">站内</option><option value="sms">短信</option></select>
+          </div>
+          <div class="form-item" style="grid-column:1/-1"><label>备注</label><input class="input" name="note" placeholder="可留空"></div>
+        </div>
+        <div class="ft">
+          <button type="button" class="btn" id="cancel">取消</button>
+          <button type="submit" class="btn btn-primary">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // 顶部关键字过滤
+  const q = document.getElementById('q');
+  const tbody = document.getElementById('tbody');
+  if (q && tbody){
+    q.addEventListener('input', () => {
+      const s = q.value.trim().toLowerCase();
+      for (const tr of tbody.querySelectorAll('tr')){
+        const hay = (tr.getAttribute('data-q')||'').toLowerCase();
+        tr.style.display = hay.includes(s) ? '' : 'none';
+      }
+    });
+  }
+
+  // modal 开关
+  const modal = document.getElementById('modal');
+  const btnNew = document.getElementById('btn-new');
+  const close = document.getElementById('close');
+  const cancel = document.getElementById('cancel');
+  btnNew && btnNew.addEventListener('click', (e)=>{ e.preventDefault(); modal.setAttribute('open',''); });
+  ;[close,cancel].forEach(b=> b && b.addEventListener('click', ()=> modal.removeAttribute('open')));
+  document.addEventListener('keydown', e => { if(e.key==='Escape') modal.removeAttribute('open') });
+
+  // 导出CSV（遵循当前可见行）
+  const toCSV = () => {
+    const rows = [["时间","用户","药品","剂量","频次","渠道","备注"]];
+    document.querySelectorAll('#tbody tr').forEach(tr => {
+      if (tr.style.display==='none') return;
+      const tds = tr.querySelectorAll('td');
+      rows.push([
+        tds[1].innerText, tds[2].innerText, tds[3].querySelector('.pill').innerText,
+        tds[3].querySelector('.sub') ? tds[3].querySelector('.sub').innerText : '',
+        tds[4].innerText, tds[5].innerText, tds[6].innerText
+      ]);
+    });
+    const csv = rows.map(r => r.map(x => '"'+x.replace(/"/g,'""')+'"').join(',')).join('\n');
+    const blob = new Blob(["\ufeff"+csv], {type: 'text/csv;charset=utf-8;'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'reminders.csv'; a.click(); URL.revokeObjectURL(a.href);
+  }
+  document.getElementById('btn-export')?.addEventListener('click', toCSV);
+
+  // 全选 & 批量应用
+  const chkAll = document.getElementById('chk-all');
+  chkAll && chkAll.addEventListener('change', ()=> {
+    document.querySelectorAll('.chk').forEach(c => c.checked = chkAll.checked);
+  });
+
+  const btnApply = document.getElementById('btn-apply');
+  btnApply && btnApply.addEventListener('click', (e)=>{
+    e.preventDefault();
+    const action = document.getElementById('bulkAction').value;
+    if (!action){ alert('请选择一个批量操作'); return; }
+    const ids = Array.from(document.querySelectorAll('#tbody tr'))
+      .filter(tr => tr.querySelector('.chk')?.checked)
+      .map(tr => tr.getAttribute('data-id'));
+    if (!ids.length){ alert('请先选择记录'); return; }
+    const form = document.createElement('form');
+    form.method = 'POST'; form.action = '/reminders/bulk';
+    const a = document.createElement('input'); a.name='action'; a.value=action; form.appendChild(a);
+    const b = document.createElement('input'); b.name='ids'; b.value=ids.join(','); form.appendChild(b);
+    document.body.appendChild(form); form.submit();
+  });
+
+  // 列头排序
+  const tbl = document.getElementById('tbl');
+  let sortState = { key: null, asc: true };
+  const getKey = (tr, key) => {
+    const td = tr.querySelector(`[data-key="${key}"]`);
+    if (!td) return '';
+    if (key==='time') return td.textContent; // 已经是 YYYY-MM-DD HH:mm
+    if (key==='channel') return td.querySelector('[data-raw]')?.getAttribute('data-raw') || td.textContent;
+    return td.textContent;
+  };
+  tbl?.querySelectorAll('thead th[data-sort]').forEach(th => {
+    th.addEventListener('click', ()=>{
+      const key = th.getAttribute('data-sort');
+      sortState.asc = sortState.key === key ? !sortState.asc : true;
+      sortState.key = key;
+      const rows = Array.from(tbody.querySelectorAll('tr'));
+      rows.sort((a,b)=>{
+        const va = getKey(a,key), vb = getKey(b,key);
+        return (va>vb?1:va<vb?-1:0) * (sortState.asc?1:-1);
+      });
+      rows.forEach(r=> tbody.appendChild(r));
+    });
+  });
+</script>
+{% endblock %}

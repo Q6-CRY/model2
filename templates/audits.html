@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}审计日志 · 药品服用提醒{% endblock %}
+{% block content %}
+  <section class="card"><div class="card-body">
+    <h2 style="margin:0 0 10px 0">审计日志</h2>
+    <div class="sub">仅管理员可见。记录登录、导入、创建、删除/恢复、发送等操作。</div>
+    <div style="overflow:auto">
+      <table style="width:100%;border-collapse:separate;border-spacing:0" aria-label="审计表">
+        <thead>
+          <tr>
+            <th style="text-align:left;padding:8px;border-bottom:1px solid var(--border)">时间</th>
+            <th style="text-align:left;padding:8px;border-bottom:1px solid var(--border)">用户ID</th>
+            <th style="text-align:left;padding:8px;border-bottom:1px solid var(--border)">动作</th>
+            <th style="text-align:left;padding:8px;border-bottom:1px solid var(--border)">对象</th>
+            <th style="text-align:left;padding:8px;border-bottom:1px solid var(--border)">详情</th>
+            <th style="text-align:left;padding:8px;border-bottom:1px solid var(--border)">IP</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in rows %}
+          <tr>
+            <td style="padding:8px;border-top:1px solid var(--border)">{{ a.created_at|datetimeformat('%Y-%m-%d %H:%M:%S') }}</td>
+            <td style="padding:8px;border-top:1px solid var(--border)">{{ a.user_id or '-' }}</td>
+            <td style="padding:8px;border-top:1px solid var(--border)">{{ a.action }}</td>
+            <td style="padding:8px;border-top:1px solid var(--border)">{{ a.entity }} #{{ a.entity_id or '-' }}</td>
+            <td style="padding:8px;border-top:1px solid var(--border);white-space:pre-wrap">{{ a.details }}</td>
+            <td style="padding:8px;border-top:1px solid var(--border)">{{ a.ip or '-' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination" style="justify-content:space-between">
+      <div class="sub">共 {{ total }} 条</div>
+      <div>
+        {% if page>1 %}<a class="btn" href="?page={{ page-1 }}">上一页</a>{% endif %}
+        <span class="sub" style="padding:10px 8px">第 {{ page }} / {{ pages }} 页</span>
+        {% if page < pages %}<a class="btn" href="?page={{ page+1 }}">下一页</a>{% endif %}
+      </div>
+    </div>
+  </div></section>
+{% endblock %}

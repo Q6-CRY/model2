@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}导入CSV · 药品服用提醒{% endblock %}
+
+{% block content %}
+  <section class="card"><div class="card-body">
+    <h2 style="margin:0 0 10px 0">导入 CSV</h2>
+    <p class="sub">支持批量创建药品与提醒。上传后会为日期范围内的每天按 times 生成提醒。</p>
+
+    <form method="post" action="{{ url_for('import_csv') }}" enctype="multipart/form-data" style="display:flex;gap:12px;align-items:center">
+      <input type="file" name="file" accept=".csv" required>
+      <button class="btn btn-primary" type="submit">上传并导入</button>
+      <a class="btn" href="#" id="btn-sample">复制示例</a>
+    </form>
+
+    <div style="margin-top:16px">
+      <div class="sub">CSV 列（顺序可变，表头必填）：user_name, drug_name, dose, unit, frequency, times, start_date, end_date, channel, note</div>
+      <pre id="sample" style="white-space:pre-wrap;border:1px solid var(--border);border-radius:12px;padding:12px;background:#fff;margin-top:8px">user_name,drug_name,dose,unit,frequency,times,start_date,end_date,channel,note
+张三,布洛芬,200,mg,每天2次,"08:00, 20:00",2025-01-01,2025-01-03,app,饭后
+李四,维生素C,1,片,每天1次,09:00,2025-01-02,2025-01-02,sms,
+</pre>
+    </div>
+  </div></section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById('btn-sample')?.addEventListener('click', (e)=>{
+    e.preventDefault();
+    const text = document.getElementById('sample').innerText;
+    navigator.clipboard.writeText(text).then(()=>alert('示例已复制到剪贴板'));
+  });
+</script>
+{% endblock %}

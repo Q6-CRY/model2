@@ -1,0 +1,70 @@
+{% macro icon(name) %}
+  {% if name == 'search' %}<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>{% endif %}
+{% endmacro %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}药品服用提醒 · 控制台{% endblock %}</title>
+  {% block head_extra %}{% endblock %}
+  <style>
+    :root{
+      --bg:#f6f8fb; --surface:#ffffff; --text:#0f172a; --muted:#64748b; --primary:#2563eb; --primary-weak:#dbeafe;
+      --green:#10b981; --red:#ef4444; --amber:#f59e0b; --border:#e5e7eb; --shadow:0 6px 24px rgba(2,6,23,.08);
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font:16px/1.6 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Noto Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;color:var(--text);background:var(--bg)}
+    a{color:var(--primary);text-decoration:none}
+    a:hover{text-decoration:underline}
+
+    .appbar{position:sticky;top:0;z-index:20;background:var(--surface);box-shadow:var(--shadow)}
+    .appbar-inner{max-width:1180px;margin:0 auto;padding:14px 20px;display:flex;gap:12px;align-items:center}
+    .brand{font-weight:800;font-size:20px;letter-spacing:0.4px}
+    .brand small{font-weight:600;color:var(--muted)}
+    .spacer{flex:1}
+
+    .btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);padding:9px 14px;border-radius:12px;background:#fff;cursor:pointer}
+    .btn:hover{box-shadow:0 4px 18px rgba(0,0,0,.06)}
+    .btn-primary{background:var(--primary);color:#fff;border-color:transparent}
+    .btn-primary:hover{filter:brightness(0.98)}
+
+    .icon{width:18px;height:18px;display:inline-block}
+
+    .container{max-width:1180px;margin:26px auto;padding:0 20px}
+
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+    .card-body{padding:16px}
+
+    .sub{color:var(--muted);font-size:12px;margin-top:4px}
+
+    .nav{display:flex;gap:8px}
+    .nav a{padding:8px 10px;border-radius:10px;border:1px solid transparent}
+    .nav a[aria-current="page"], .nav a:hover{background:var(--primary-weak)}
+
+    @media (max-width:640px){ .appbar-inner{flex-wrap:wrap} }
+  </style>
+</head>
+<body>
+  <header class="appbar" role="banner">
+    <div class="appbar-inner">
+      <div class="brand">药品服用提醒 <small>v1.0</small></div>
+      <nav class="nav" aria-label="主导航">
+        <a href="{{ url_for('index') }}" aria-current="{{ 'page' if request.endpoint=='index' else 'false' }}">首页</a>
+        <a href="{{ url_for('import_csv') }}" aria-current="{{ 'page' if request.endpoint=='import_csv' else 'false' }}">导入CSV</a>
+      </nav>
+      <div class="spacer"></div>
+      {% block toolbar %}{% endblock %}
+    </div>
+  </header>
+
+  <main class="container" role="main">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>
